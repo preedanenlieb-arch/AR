@@ -1,0 +1,1480 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AR Meme QR System</title>
+
+<!-- External Libraries -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@400;600;700;800&family=Space+Mono:wght@400;700&display=swap');
+
+  :root {
+    --bg:       #0a0a0f;
+    --surface:  #13131a;
+    --card:     #1c1c28;
+    --border:   #2a2a3d;
+    --accent:   #7c3aed;
+    --accent2:  #06b6d4;
+    --accent3:  #f59e0b;
+    --danger:   #ef4444;
+    --success:  #22c55e;
+    --text:     #f0f0ff;
+    --muted:    #6b6b8a;
+    --glow:     0 0 30px rgba(124,58,237,0.4);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Bai Jamjuree', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ─── GRID BACKGROUND ─── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(124,58,237,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,58,237,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ─── HEADER ─── */
+  header {
+    position: relative;
+    z-index: 10;
+    text-align: center;
+    padding: 40px 20px 20px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, rgba(124,58,237,0.08) 0%, transparent 100%);
+  }
+
+  header .logo-badge {
+    display: inline-block;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 4px;
+    color: var(--accent2);
+    background: rgba(6,182,212,0.1);
+    border: 1px solid rgba(6,182,212,0.3);
+    padding: 4px 12px;
+    border-radius: 20px;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+  }
+
+  header h1 {
+    font-size: clamp(1.6rem, 5vw, 2.8rem);
+    font-weight: 800;
+    background: linear-gradient(135deg, #7c3aed, #06b6d4, #f59e0b);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    line-height: 1.2;
+    margin-bottom: 8px;
+  }
+
+  header p {
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+
+  /* ─── TABS ─── */
+  .tabs {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+
+  .tab-btn {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 8px 20px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .tab-btn:hover {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+
+  .tab-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    box-shadow: var(--glow);
+  }
+
+  /* ─── MAIN CONTENT ─── */
+  .page {
+    display: none;
+    position: relative;
+    z-index: 5;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 30px 20px 60px;
+    animation: fadeUp 0.4s ease;
+  }
+
+  .page.active { display: block; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ─── CARDS ─── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+
+  .card-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--accent2);
+    margin-bottom: 16px;
+  }
+
+  /* ─── INPUTS ─── */
+  input[type="text"], input[type="url"], textarea, select {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-family: 'Bai Jamjuree', sans-serif;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+    margin-bottom: 10px;
+  }
+
+  input[type="text"]:focus,
+  input[type="url"]:focus,
+  textarea:focus {
+    border-color: var(--accent);
+  }
+
+  label {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 4px;
+    display: block;
+  }
+
+  /* ─── BUTTONS ─── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 22px;
+    border-radius: 8px;
+    border: none;
+    font-family: 'Bai Jamjuree', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 4px 20px rgba(124,58,237,0.3);
+  }
+
+  .btn-primary:hover {
+    background: #6d28d9;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 28px rgba(124,58,237,0.5);
+  }
+
+  .btn-secondary {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .btn-secondary:hover {
+    border-color: var(--accent2);
+    color: var(--accent2);
+  }
+
+  .btn-danger {
+    background: rgba(239,68,68,0.15);
+    color: var(--danger);
+    border: 1px solid rgba(239,68,68,0.3);
+  }
+
+  .btn-danger:hover {
+    background: var(--danger);
+    color: #fff;
+  }
+
+  .btn-success {
+    background: var(--success);
+    color: #fff;
+  }
+
+  /* ─── QR GENERATOR ─── */
+  #qr-output {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 20px;
+    background: var(--surface);
+    border-radius: 12px;
+    border: 1px dashed var(--border);
+    min-height: 200px;
+    justify-content: center;
+  }
+
+  #qr-code-canvas {
+    border-radius: 8px;
+    padding: 12px;
+    background: #fff;
+  }
+
+  #qr-url-display {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--accent2);
+    word-break: break-all;
+    text-align: center;
+  }
+
+  /* ─── MEME LIST ─── */
+  .meme-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+
+  .meme-item {
+    position: relative;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px;
+    text-align: center;
+    font-size: 11px;
+    color: var(--muted);
+    transition: border-color 0.2s;
+  }
+
+  .meme-item:hover { border-color: var(--accent); }
+
+  .meme-item img {
+    width: 100%;
+    height: 80px;
+    object-fit: cover;
+    border-radius: 6px;
+    margin-bottom: 4px;
+  }
+
+  .meme-item .remove-btn {
+    position: absolute;
+    top: 4px; right: 4px;
+    width: 18px; height: 18px;
+    background: var(--danger);
+    border: none;
+    border-radius: 50%;
+    color: #fff;
+    font-size: 10px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+  }
+
+  /* ─── SCANNER ─── */
+  #scanner-container {
+    position: relative;
+    background: #000;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 2px solid var(--border);
+  }
+
+  #html5-qrcode-button-camera-permission,
+  #html5-qrcode-button-camera-start,
+  #html5-qrcode-button-camera-stop,
+  #html5-qrcode-button-file-selection {
+    background: var(--accent) !important;
+    color: #fff !important;
+    border: none !important;
+    border-radius: 8px !important;
+    padding: 8px 16px !important;
+    font-family: 'Bai Jamjuree', sans-serif !important;
+    font-weight: 700 !important;
+    cursor: pointer !important;
+    margin: 4px !important;
+  }
+
+  #reader {
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  /* corner scan frame */
+  .scan-frame {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .scan-frame::before,
+  .scan-frame::after {
+    content: '';
+    position: absolute;
+    width: 40px; height: 40px;
+    border-color: var(--accent2);
+    border-style: solid;
+  }
+
+  .scan-frame::before {
+    top: 20px; left: 20px;
+    border-width: 3px 0 0 3px;
+    border-radius: 4px 0 0 0;
+  }
+
+  .scan-frame::after {
+    bottom: 20px; right: 20px;
+    border-width: 0 3px 3px 0;
+    border-radius: 0 0 4px 0;
+  }
+
+  /* scan line */
+  .scan-line {
+    position: absolute;
+    left: 20px; right: 20px;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent2), transparent);
+    animation: scanMove 2.5s ease-in-out infinite;
+    z-index: 3;
+    pointer-events: none;
+    top: 30px;
+  }
+
+  @keyframes scanMove {
+    0%   { top: 30px; opacity: 1; }
+    50%  { top: calc(100% - 30px); opacity: 1; }
+    100% { top: 30px; opacity: 1; }
+  }
+
+  /* ─── 3D MEME OVERLAY ─── */
+  #meme-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: rgba(0,0,0,0.88);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    animation: overlayIn 0.4s ease;
+  }
+
+  #meme-overlay.visible { display: flex; }
+
+  @keyframes overlayIn {
+    from { opacity: 0; transform: scale(0.95); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+
+  #three-canvas-wrapper {
+    width: min(440px, 90vw);
+    height: min(440px, 90vw);
+    border-radius: 16px;
+    overflow: hidden;
+    border: 2px solid var(--accent);
+    box-shadow: var(--glow), 0 0 80px rgba(124,58,237,0.2);
+    position: relative;
+  }
+
+  #three-canvas-wrapper canvas {
+    width: 100% !important;
+    height: 100% !important;
+  }
+
+  .overlay-info {
+    margin-top: 16px;
+    text-align: center;
+  }
+
+  .overlay-info .meme-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--accent2);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  .overlay-info .meme-name {
+    font-size: 1.3rem;
+    font-weight: 800;
+    color: var(--text);
+    margin-bottom: 12px;
+  }
+
+  .close-btn {
+    margin-top: 10px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    color: #fff;
+    padding: 10px 32px;
+    border-radius: 30px;
+    font-family: 'Bai Jamjuree', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .close-btn:hover {
+    background: rgba(124,58,237,0.4);
+    border-color: var(--accent);
+  }
+
+  /* ─── HISTORY ─── */
+  .history-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .stat-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    text-align: center;
+  }
+
+  .stat-box .stat-number {
+    font-family: 'Space Mono', monospace;
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .stat-box .stat-label {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 460px;
+    overflow-y: auto;
+  }
+
+  .history-list::-webkit-scrollbar { width: 4px; }
+  .history-list::-webkit-scrollbar-track { background: transparent; }
+  .history-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .history-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    transition: border-color 0.2s;
+    animation: fadeUp 0.3s ease;
+  }
+
+  .history-item:hover { border-color: var(--accent); }
+
+  .history-item .h-num {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    min-width: 28px;
+  }
+
+  .history-item .h-thumb {
+    width: 42px;
+    height: 42px;
+    border-radius: 8px;
+    object-fit: cover;
+    border: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .history-item .h-thumb-placeholder {
+    width: 42px;
+    height: 42px;
+    border-radius: 8px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+  }
+
+  .history-item .h-info { flex: 1; }
+
+  .history-item .h-meme-name {
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--text);
+    margin-bottom: 2px;
+  }
+
+  .history-item .h-time {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  .history-item .h-badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 20px;
+    background: rgba(124,58,237,0.15);
+    color: var(--accent);
+    border: 1px solid rgba(124,58,237,0.3);
+  }
+
+  /* ─── NOTICE / ALERT ─── */
+  .notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 13px;
+    margin-bottom: 16px;
+  }
+
+  .notice-info {
+    background: rgba(6,182,212,0.08);
+    border: 1px solid rgba(6,182,212,0.25);
+    color: var(--accent2);
+  }
+
+  .notice-warn {
+    background: rgba(245,158,11,0.08);
+    border: 1px solid rgba(245,158,11,0.25);
+    color: var(--accent3);
+  }
+
+  /* ─── EMPTY STATE ─── */
+  .empty-state {
+    text-align: center;
+    padding: 48px 20px;
+    color: var(--muted);
+  }
+
+  .empty-state .empty-icon {
+    font-size: 48px;
+    margin-bottom: 12px;
+    filter: grayscale(1) opacity(0.4);
+  }
+
+  .empty-state h3 {
+    color: var(--text);
+    margin-bottom: 6px;
+    font-size: 1rem;
+  }
+
+  .empty-state p { font-size: 13px; }
+
+  /* ─── SCAN RESULT ─── */
+  .scan-result-box {
+    background: rgba(34,197,94,0.08);
+    border: 1px solid rgba(34,197,94,0.3);
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-top: 12px;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--success);
+    display: none;
+  }
+
+  .scan-result-box.visible { display: block; }
+
+  /* ─── RANGE ─── */
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+    margin: 8px 0;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+  }
+
+  /* ─── RESPONSIVE ─── */
+  @media (max-width: 500px) {
+    .history-stats { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ────────────────────────────────
+     HEADER
+──────────────────────────────── -->
+<header>
+  <div class="logo-badge">AR MEME SYSTEM v1.0</div>
+  <h1>QR Meme AR Studio</h1>
+  <p>สร้าง QR + สแกนมีม 3D + เก็บประวัติ</p>
+</header>
+
+<!-- ────────────────────────────────
+     TABS
+──────────────────────────────── -->
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('generator')">QR Generator</button>
+  <button class="tab-btn" onclick="switchTab('scanner')">Scanner</button>
+  <button class="tab-btn" onclick="switchTab('history')">Scan History</button>
+  <button class="tab-btn" onclick="switchTab('settings')">Settings</button>
+</div>
+
+<!-- ══════════════════════════════════
+     PAGE: GENERATOR
+══════════════════════════════════ -->
+<div id="page-generator" class="page active">
+
+  <div class="card">
+    <div class="card-title">Step 1 — เพิ่มรูปมีมของคุณ</div>
+
+    <div class="notice notice-info">
+      ใส่ URL รูปมีม (ฝาก imgur / imgbb / URL ตรงก็ได้) หรืออัปโหลดไฟล์จาก local
+    </div>
+
+    <label>URL รูปมีม</label>
+    <div style="display:flex;gap:8px;">
+      <input type="url" id="meme-url-input" placeholder="https://i.imgur.com/xxxxx.jpg" style="margin:0;flex:1;" />
+      <button class="btn btn-primary" onclick="addMemeByUrl()">+ เพิ่ม</button>
+    </div>
+
+    <div style="margin:10px 0;text-align:center;color:var(--muted);font-size:12px;">-- หรือ --</div>
+
+    <label>อัปโหลดรูปจากเครื่อง</label>
+    <input type="file" id="meme-file-input" accept="image/*" multiple
+      style="display:none" onchange="addMemeByFile(event)" />
+    <button class="btn btn-secondary" style="width:100%"
+      onclick="document.getElementById('meme-file-input').click()">
+      อัปโหลดไฟล์รูปภาพ (รองรับหลายไฟล์)
+    </button>
+
+    <div id="meme-grid" class="meme-grid" style="margin-top:16px;"></div>
+
+    <div id="meme-empty" style="text-align:center;padding:24px;color:var(--muted);font-size:13px;">
+      ยังไม่มีรูปมีม — เพิ่มรูปเพื่อเริ่มต้น
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Step 2 — สร้าง QR Code</div>
+
+    <div class="notice notice-warn">
+      QR จะชี้ไปที่ URL ของหน้านี้พร้อม query string ?scan=1 เมื่อสแกนจะเข้าสู่โหมด Scanner อัตโนมัติ
+    </div>
+
+    <label>Base URL (URL ที่โฮสต์ไฟล์นี้)</label>
+    <input type="text" id="base-url-input" placeholder="https://yoursite.com/index.html" />
+
+    <label>ชื่อแคมเปญ QR (optional)</label>
+    <input type="text" id="campaign-input" placeholder="meme-qr-2024" />
+
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+      <label style="margin:0;white-space:nowrap;">ขนาด QR:</label>
+      <input type="range" id="qr-size-slider" min="128" max="400" value="200"
+        oninput="document.getElementById('qr-size-label').textContent = this.value + 'px'" />
+      <span id="qr-size-label" style="font-family:monospace;font-size:12px;color:var(--accent2);min-width:50px;">200px</span>
+    </div>
+
+    <button class="btn btn-primary" onclick="generateQR()" style="width:100%;justify-content:center;">
+      Generate QR Code
+    </button>
+
+    <div id="qr-output" style="margin-top:16px;">
+      <div style="color:var(--muted);font-size:13px;">QR จะปรากฏที่นี่</div>
+    </div>
+
+    <div id="qr-actions" style="display:none;text-align:center;margin-top:12px;gap:8px;display:none;flex-wrap:wrap;justify-content:center;">
+      <button class="btn btn-secondary" onclick="downloadQR()">Download QR</button>
+      <button class="btn btn-secondary" onclick="copyQRUrl()">Copy URL</button>
+      <button class="btn btn-success" onclick="testScan()">ทดสอบ Scan</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════
+     PAGE: SCANNER
+══════════════════════════════════ -->
+<div id="page-scanner" class="page">
+
+  <div class="card">
+    <div class="card-title">Camera Scanner</div>
+
+    <div class="notice notice-info">
+      กดปุ่ม "Start Camera" แล้วนำ QR code มาส่อง หรือเลือกไฟล์รูป QR ก็ได้
+    </div>
+
+    <div id="scanner-container">
+      <div id="reader" style="width:100%;"></div>
+      <div class="scan-frame"></div>
+      <div class="scan-line"></div>
+    </div>
+
+    <div id="scan-result" class="scan-result-box">
+      Last scan: <span id="last-scan-text">-</span>
+    </div>
+  </div>
+
+  <div class="card" id="manual-scan-card">
+    <div class="card-title">Manual Trigger</div>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">
+      กดปุ่มด้านล่างเพื่อทดสอบการแสดงมีมแบบ Random โดยไม่ต้องสแกน
+    </p>
+    <button class="btn btn-primary" onclick="triggerMeme()">
+      Random Meme (Manual)
+    </button>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════
+     PAGE: HISTORY
+══════════════════════════════════ -->
+<div id="page-history" class="page">
+
+  <div class="history-stats">
+    <div class="stat-box">
+      <div class="stat-number" id="stat-total">0</div>
+      <div class="stat-label">Total Scans</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-number" id="stat-today">0</div>
+      <div class="stat-label">Today</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-number" id="stat-unique">0</div>
+      <div class="stat-label">Unique Memes</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px;">
+      <div class="card-title" style="margin:0">Scan Log</div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-secondary" onclick="exportHistory()" style="font-size:12px;padding:6px 14px;">Export JSON</button>
+        <button class="btn btn-danger" onclick="clearHistory()" style="font-size:12px;padding:6px 14px;">Clear All</button>
+      </div>
+    </div>
+
+    <div id="history-list" class="history-list"></div>
+    <div id="history-empty" class="empty-state">
+      <div class="empty-icon">[ ]</div>
+      <h3>ยังไม่มีประวัติ</h3>
+      <p>เริ่มสแกน QR เพื่อเก็บ log</p>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════
+     PAGE: SETTINGS
+══════════════════════════════════ -->
+<div id="page-settings" class="page">
+
+  <div class="card">
+    <div class="card-title">3D Animation Settings</div>
+
+    <label>รูปแบบ 3D Spin</label>
+    <select id="anim-type" style="margin-bottom:16px;">
+      <option value="float">Float (ลอยขึ้นลง)</option>
+      <option value="spin">Spin (หมุนรอบแกน Y)</option>
+      <option value="wave">Wave (แกว่ง)</option>
+      <option value="flip">Flip (พลิก)</option>
+      <option value="bounce">Bounce (เด้ง)</option>
+    </select>
+
+    <label>พื้นหลัง 3D</label>
+    <select id="bg-type" style="margin-bottom:16px;">
+      <option value="dark">Dark Nebula</option>
+      <option value="grid">Grid Purple</option>
+      <option value="stars">Stars</option>
+      <option value="none">Pure Black</option>
+    </select>
+
+    <label>ความเร็วอนิเมชัน</label>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+      <input type="range" id="anim-speed" min="1" max="10" value="4"
+        oninput="document.getElementById('speed-label').textContent = this.value" />
+      <span id="speed-label" style="font-family:monospace;font-size:12px;color:var(--accent2);min-width:20px;">4</span>
+    </div>
+
+    <label>ระยะเวลาแสดงมีม (วินาที)</label>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+      <input type="range" id="display-duration" min="3" max="30" value="8"
+        oninput="document.getElementById('dur-label').textContent = this.value + 's'" />
+      <span id="dur-label" style="font-family:monospace;font-size:12px;color:var(--accent2);min-width:30px;">8s</span>
+    </div>
+
+    <label>Auto-close หลังหมดเวลา</label>
+    <select id="auto-close" style="margin-bottom:16px;">
+      <option value="yes">เปิด (Auto Close)</option>
+      <option value="no">ปิด (ต้องกดเองเท่านั้น)</option>
+    </select>
+
+    <button class="btn btn-primary" onclick="saveSettings()">บันทึก Settings</button>
+    <span id="settings-saved" style="color:var(--success);font-size:12px;margin-left:10px;display:none;">Saved!</span>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Data Management</div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <button class="btn btn-secondary" onclick="exportMemes()">Export Meme List (JSON)</button>
+      <button class="btn btn-secondary" onclick="importMemesPrompt()">Import Meme List (JSON)</button>
+      <button class="btn btn-danger" onclick="resetAll()">Reset ทุกอย่าง (Factory Reset)</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════
+     3D MEME OVERLAY
+══════════════════════════════════ -->
+<div id="meme-overlay">
+  <div id="three-canvas-wrapper"></div>
+  <div class="overlay-info">
+    <div class="meme-label">RANDOM MEME</div>
+    <div class="meme-name" id="overlay-meme-name">-</div>
+    <div style="font-family:'Space Mono',monospace;font-size:11px;color:var(--muted);margin-bottom:8px;">
+      Scan #<span id="overlay-scan-count">-</span> &bull; <span id="overlay-time">-</span>
+    </div>
+    <button class="close-btn" onclick="closeOverlay()">CLOSE [x]</button>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════
+     JAVASCRIPT
+══════════════════════════════════ -->
+<script>
+/* ────────────────────────────────
+   STATE
+──────────────────────────────── */
+let memes      = [];         // { id, name, url, addedAt }
+let scanLog    = [];         // { id, memeId, memeName, memeUrl, scannedAt }
+let settings   = {
+  animType: 'float',
+  bgType:   'dark',
+  speed:    4,
+  duration: 8,
+  autoClose: 'yes'
+};
+let threeRenderer  = null;
+let threeScene     = null;
+let threeCamera    = null;
+let threeAnimFrame = null;
+let autoCloseTimer = null;
+let html5Scanner   = null;
+let scannerStarted = false;
+
+/* ────────────────────────────────
+   INIT — load from localStorage
+──────────────────────────────── */
+function init() {
+  const sm = localStorage.getItem('ar_memes');
+  const sl = localStorage.getItem('ar_log');
+  const ss = localStorage.getItem('ar_settings');
+  if (sm) memes    = JSON.parse(sm);
+  if (sl) scanLog  = JSON.parse(sl);
+  if (ss) settings = { ...settings, ...JSON.parse(ss) };
+
+  renderMemeGrid();
+  renderHistory();
+  applySettingsUI();
+
+  // If URL has ?scan=1, go to scanner
+  if (location.search.includes('scan=1')) {
+    switchTab('scanner');
+    setTimeout(() => {
+      if (memes.length) triggerMeme();
+    }, 600);
+  }
+}
+
+function save() {
+  localStorage.setItem('ar_memes',    JSON.stringify(memes));
+  localStorage.setItem('ar_log',      JSON.stringify(scanLog));
+  localStorage.setItem('ar_settings', JSON.stringify(settings));
+}
+
+/* ────────────────────────────────
+   TABS
+──────────────────────────────── */
+function switchTab(tab) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + tab).classList.add('active');
+  const tabs = ['generator','scanner','history','settings'];
+  const idx  = tabs.indexOf(tab);
+  document.querySelectorAll('.tab-btn')[idx].classList.add('active');
+
+  if (tab === 'scanner' && !scannerStarted) initScanner();
+  if (tab === 'history') { renderHistory(); updateStats(); }
+}
+
+/* ────────────────────────────────
+   MEME MANAGEMENT
+──────────────────────────────── */
+function addMemeByUrl() {
+  const url = document.getElementById('meme-url-input').value.trim();
+  if (!url) return alert('กรุณาใส่ URL รูปภาพ');
+  const name = prompt('ตั้งชื่อมีมนี้:', 'Meme ' + (memes.length + 1)) || 'Meme ' + (memes.length + 1);
+  memes.push({ id: Date.now(), name, url, addedAt: new Date().toISOString() });
+  save();
+  renderMemeGrid();
+  document.getElementById('meme-url-input').value = '';
+}
+
+function addMemeByFile(e) {
+  const files = Array.from(e.target.files);
+  files.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const name = file.name.replace(/\.[^.]+$/, '') || 'Meme ' + (memes.length + 1);
+      memes.push({ id: Date.now() + Math.random(), name, url: ev.target.result, addedAt: new Date().toISOString() });
+      save();
+      renderMemeGrid();
+    };
+    reader.readAsDataURL(file);
+  });
+  e.target.value = '';
+}
+
+function removeMeme(id) {
+  if (!confirm('ลบมีมนี้?')) return;
+  memes = memes.filter(m => m.id !== id);
+  save();
+  renderMemeGrid();
+}
+
+function renderMemeGrid() {
+  const grid  = document.getElementById('meme-grid');
+  const empty = document.getElementById('meme-empty');
+  grid.innerHTML = '';
+  if (!memes.length) { empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  memes.forEach(m => {
+    const div = document.createElement('div');
+    div.className = 'meme-item';
+    div.innerHTML = `
+      <button class="remove-btn" onclick="removeMeme(${JSON.stringify(m.id)})">x</button>
+      <img src="${m.url}" alt="${m.name}" loading="lazy"
+           onerror="this.style.display='none'" />
+      <div>${m.name}</div>`;
+    grid.appendChild(div);
+  });
+}
+
+/* ────────────────────────────────
+   QR GENERATOR
+──────────────────────────────── */
+function generateQR() {
+  const base     = document.getElementById('base-url-input').value.trim() || location.href.split('?')[0];
+  const campaign = document.getElementById('campaign-input').value.trim();
+  const size     = parseInt(document.getElementById('qr-size-slider').value);
+
+  let url = base + '?scan=1';
+  if (campaign) url += '&c=' + encodeURIComponent(campaign);
+
+  const output = document.getElementById('qr-output');
+  output.innerHTML = '';
+
+  const wrapper = document.createElement('div');
+  wrapper.id = 'qr-code-canvas';
+  output.appendChild(wrapper);
+
+  new QRCode(wrapper, {
+    text: url,
+    width: size,
+    height: size,
+    colorDark: '#1a0a3d',
+    colorLight: '#ffffff',
+    correctLevel: QRCode.CorrectLevel.H
+  });
+
+  const urlEl = document.createElement('div');
+  urlEl.id = 'qr-url-display';
+  urlEl.textContent = url;
+  output.appendChild(urlEl);
+
+  const actions = document.getElementById('qr-actions');
+  actions.style.display = 'flex';
+
+  output._qrUrl = url;
+}
+
+function downloadQR() {
+  const img = document.querySelector('#qr-code-canvas img');
+  if (!img) { alert('กรุณาสร้าง QR ก่อน'); return; }
+  const a = document.createElement('a');
+  a.href = img.src;
+  a.download = 'ar-meme-qr.png';
+  a.click();
+}
+
+function copyQRUrl() {
+  const el = document.getElementById('qr-url-display');
+  if (!el) return;
+  navigator.clipboard.writeText(el.textContent).then(() => alert('Copied!'));
+}
+
+function testScan() {
+  triggerMeme();
+}
+
+/* ────────────────────────────────
+   QR SCANNER
+──────────────────────────────── */
+function initScanner() {
+  scannerStarted = true;
+  html5Scanner = new Html5Qrcode('reader');
+
+  Html5Qrcode.getCameras().then(devices => {
+    if (devices && devices.length) {
+      const camId = devices[devices.length - 1].id; // prefer back cam
+      html5Scanner.start(
+        camId,
+        { fps: 10, qrbox: { width: 240, height: 240 } },
+        onScanSuccess,
+        () => {}
+      );
+    }
+  }).catch(() => {
+    // fallback UI — let the built-in button handle it
+    html5Scanner.render(onScanSuccess, () => {});
+  });
+}
+
+function onScanSuccess(decoded) {
+  const box = document.getElementById('scan-result');
+  document.getElementById('last-scan-text').textContent = decoded;
+  box.classList.add('visible');
+
+  if (decoded.includes('scan=1')) {
+    triggerMeme(decoded);
+  }
+}
+
+/* ────────────────────────────────
+   RANDOM MEME TRIGGER
+──────────────────────────────── */
+function triggerMeme(sourceUrl) {
+  if (!memes.length) {
+    alert('ยังไม่มีรูปมีม กรุณาเพิ่มรูปในแท็บ QR Generator ก่อน');
+    switchTab('generator');
+    return;
+  }
+
+  // RANDOM pick
+  const meme = memes[Math.floor(Math.random() * memes.length)];
+  const now  = new Date();
+
+  // Log
+  const entry = {
+    id:        Date.now(),
+    memeId:    meme.id,
+    memeName:  meme.name,
+    memeUrl:   meme.url,
+    scannedAt: now.toISOString(),
+    source:    sourceUrl || 'manual'
+  };
+  scanLog.unshift(entry);
+  save();
+
+  // Show overlay
+  document.getElementById('overlay-meme-name').textContent = meme.name;
+  document.getElementById('overlay-scan-count').textContent = scanLog.length;
+  document.getElementById('overlay-time').textContent =
+    now.toLocaleDateString('th-TH') + ' ' + now.toLocaleTimeString('th-TH');
+
+  showMemeOverlay(meme.url, meme.name);
+}
+
+/* ────────────────────────────────
+   3D THREE.JS OVERLAY
+──────────────────────────────── */
+function showMemeOverlay(imgUrl, memeName) {
+  const overlay = document.getElementById('meme-overlay');
+  overlay.classList.add('visible');
+  document.body.style.overflow = 'hidden';
+
+  // clear previous
+  if (threeRenderer) {
+    cancelAnimationFrame(threeAnimFrame);
+    threeRenderer.dispose();
+    threeRenderer = null;
+  }
+
+  const wrapper = document.getElementById('three-canvas-wrapper');
+  wrapper.innerHTML = '';
+
+  const W = wrapper.clientWidth  || 400;
+  const H = wrapper.clientHeight || 400;
+
+  // Renderer
+  threeRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  threeRenderer.setSize(W, H);
+  threeRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  wrapper.appendChild(threeRenderer.domElement);
+
+  // Scene & Camera
+  threeScene  = new THREE.Scene();
+  threeCamera = new THREE.PerspectiveCamera(50, W / H, 0.1, 100);
+  threeCamera.position.z = 3;
+
+  // Background
+  const bgType = settings.bgType;
+  if (bgType === 'dark') {
+    threeScene.background = new THREE.Color(0x0a0010);
+    addNebulaParticles();
+  } else if (bgType === 'grid') {
+    threeScene.background = new THREE.Color(0x0d0020);
+    addGridHelper();
+  } else if (bgType === 'stars') {
+    threeScene.background = new THREE.Color(0x000008);
+    addStarField();
+  } else {
+    threeScene.background = new THREE.Color(0x000000);
+  }
+
+  // Lights
+  const ambient = new THREE.AmbientLight(0xffffff, 0.7);
+  const dir1    = new THREE.DirectionalLight(0x7c3aed, 1.2);
+  const dir2    = new THREE.DirectionalLight(0x06b6d4, 0.8);
+  dir1.position.set(2, 2, 2);
+  dir2.position.set(-2, -1, 1);
+  threeScene.add(ambient, dir1, dir2);
+
+  // Load texture & create plane
+  const loader  = new THREE.TextureLoader();
+  loader.crossOrigin = 'anonymous';
+
+  loader.load(
+    imgUrl,
+    (tex) => {
+      const ratio = tex.image.width / tex.image.height;
+      const geo   = new THREE.PlaneGeometry(2 * ratio, 2, 32, 32);
+      const mat   = new THREE.MeshStandardMaterial({
+        map: tex,
+        side: THREE.DoubleSide,
+        roughness: 0.2,
+        metalness: 0.1
+      });
+      const plane = new THREE.Mesh(geo, mat);
+      threeScene.add(plane);
+
+      // Glow edge box
+      const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(2.1 * ratio, 2.1, 0.05));
+      const eLine = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x7c3aed }));
+      threeScene.add(eLine);
+
+      animate3D(plane, eLine);
+    },
+    undefined,
+    () => {
+      // fallback — colored plane
+      const geo  = new THREE.PlaneGeometry(2, 2);
+      const mat  = new THREE.MeshStandardMaterial({ color: 0x7c3aed });
+      const plane = new THREE.Mesh(geo, mat);
+      threeScene.add(plane);
+      animate3D(plane, null);
+    }
+  );
+
+  // Auto close
+  if (autoCloseTimer) clearTimeout(autoCloseTimer);
+  if (settings.autoClose === 'yes') {
+    const dur = (settings.duration || 8) * 1000;
+    autoCloseTimer = setTimeout(closeOverlay, dur);
+  }
+}
+
+function addNebulaParticles() {
+  const count = 300;
+  const geo   = new THREE.BufferGeometry();
+  const pos   = new Float32Array(count * 3);
+  for (let i = 0; i < count * 3; i++) pos[i] = (Math.random() - 0.5) * 20;
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const mat = new THREE.PointsMaterial({ color: 0x7c3aed, size: 0.06, transparent: true, opacity: 0.6 });
+  threeScene.add(new THREE.Points(geo, mat));
+}
+
+function addStarField() {
+  const count = 600;
+  const geo   = new THREE.BufferGeometry();
+  const pos   = new Float32Array(count * 3);
+  for (let i = 0; i < count * 3; i++) pos[i] = (Math.random() - 0.5) * 30;
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const mat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.04, transparent: true, opacity: 0.8 });
+  threeScene.add(new THREE.Points(geo, mat));
+}
+
+function addGridHelper() {
+  const grid = new THREE.GridHelper(20, 20, 0x7c3aed, 0x2a1a5e);
+  grid.position.y = -3;
+  threeScene.add(grid);
+}
+
+function animate3D(plane, edge) {
+  const speed   = (settings.speed || 4) / 4;
+  const anim    = settings.animType || 'float';
+  let t = 0;
+
+  function loop() {
+    threeAnimFrame = requestAnimationFrame(loop);
+    t += 0.016 * speed;
+
+    if (anim === 'float') {
+      plane.position.y = Math.sin(t) * 0.15;
+      plane.rotation.y = Math.sin(t * 0.5) * 0.08;
+    } else if (anim === 'spin') {
+      plane.rotation.y += 0.01 * speed;
+    } else if (anim === 'wave') {
+      plane.rotation.z = Math.sin(t * 1.2) * 0.1;
+      plane.position.y = Math.sin(t * 0.7) * 0.1;
+    } else if (anim === 'flip') {
+      plane.rotation.y = t;
+    } else if (anim === 'bounce') {
+      const b = Math.abs(Math.sin(t * 1.5));
+      plane.position.y = b * 0.3 - 0.15;
+      plane.scale.setScalar(0.95 + b * 0.05);
+    }
+
+    if (edge) {
+      edge.rotation.copy(plane.rotation);
+      edge.position.copy(plane.position);
+    }
+
+    threeRenderer.render(threeScene, threeCamera);
+  }
+  loop();
+}
+
+function closeOverlay() {
+  if (autoCloseTimer) clearTimeout(autoCloseTimer);
+  if (threeAnimFrame) cancelAnimationFrame(threeAnimFrame);
+  if (threeRenderer) { threeRenderer.dispose(); threeRenderer = null; }
+  document.getElementById('meme-overlay').classList.remove('visible');
+  document.getElementById('three-canvas-wrapper').innerHTML = '';
+  document.body.style.overflow = '';
+}
+
+/* ────────────────────────────────
+   HISTORY
+──────────────────────────────── */
+function renderHistory() {
+  const list  = document.getElementById('history-list');
+  const empty = document.getElementById('history-empty');
+  list.innerHTML = '';
+
+  if (!scanLog.length) {
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+
+  scanLog.forEach((entry, idx) => {
+    const d   = new Date(entry.scannedAt);
+    const item = document.createElement('div');
+    item.className = 'history-item';
+
+    const thumb = (entry.memeUrl && !entry.memeUrl.startsWith('data:') && entry.memeUrl.length < 300)
+      ? `<img class="h-thumb" src="${entry.memeUrl}" alt="" loading="lazy" onerror="this.style.display='none'">`
+      : `<div class="h-thumb-placeholder">[M]</div>`;
+
+    item.innerHTML = `
+      <span class="h-num">#${scanLog.length - idx}</span>
+      ${thumb}
+      <div class="h-info">
+        <div class="h-meme-name">${entry.memeName}</div>
+        <div class="h-time">
+          ${d.toLocaleDateString('th-TH', { day:'2-digit', month:'short', year:'numeric' })}
+          &nbsp;&bull;&nbsp;
+          ${d.toLocaleTimeString('th-TH')}
+        </div>
+      </div>
+      <span class="h-badge">SCAN</span>`;
+    list.appendChild(item);
+  });
+
+  updateStats();
+}
+
+function updateStats() {
+  document.getElementById('stat-total').textContent = scanLog.length;
+
+  const today = new Date().toDateString();
+  const todayCount = scanLog.filter(e => new Date(e.scannedAt).toDateString() === today).length;
+  document.getElementById('stat-today').textContent = todayCount;
+
+  const unique = new Set(scanLog.map(e => e.memeId)).size;
+  document.getElementById('stat-unique').textContent = unique;
+}
+
+function clearHistory() {
+  if (!confirm('ลบประวัติการสแกนทั้งหมด?')) return;
+  scanLog = [];
+  save();
+  renderHistory();
+}
+
+function exportHistory() {
+  const blob = new Blob([JSON.stringify(scanLog, null, 2)], { type: 'application/json' });
+  const a    = document.createElement('a');
+  a.href     = URL.createObjectURL(blob);
+  a.download = 'scan-history-' + Date.now() + '.json';
+  a.click();
+}
+
+/* ────────────────────────────────
+   SETTINGS
+──────────────────────────────── */
+function applySettingsUI() {
+  document.getElementById('anim-type').value       = settings.animType;
+  document.getElementById('bg-type').value         = settings.bgType;
+  document.getElementById('anim-speed').value      = settings.speed;
+  document.getElementById('display-duration').value = settings.duration;
+  document.getElementById('auto-close').value      = settings.autoClose;
+  document.getElementById('speed-label').textContent = settings.speed;
+  document.getElementById('dur-label').textContent   = settings.duration + 's';
+}
+
+function saveSettings() {
+  settings.animType  = document.getElementById('anim-type').value;
+  settings.bgType    = document.getElementById('bg-type').value;
+  settings.speed     = parseInt(document.getElementById('anim-speed').value);
+  settings.duration  = parseInt(document.getElementById('display-duration').value);
+  settings.autoClose = document.getElementById('auto-close').value;
+  save();
+  const el = document.getElementById('settings-saved');
+  el.style.display = 'inline';
+  setTimeout(() => el.style.display = 'none', 2000);
+}
+
+function exportMemes() {
+  const data = memes.map(m => ({ id: m.id, name: m.name, url: m.url.startsWith('data:') ? '[local file]' : m.url }));
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a    = document.createElement('a');
+  a.href     = URL.createObjectURL(blob);
+  a.download = 'meme-list-' + Date.now() + '.json';
+  a.click();
+}
+
+function importMemesPrompt() {
+  const input = document.createElement('input');
+  input.type  = 'file';
+  input.accept = '.json';
+  input.onchange = e => {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        const data = JSON.parse(ev.target.result);
+        if (!Array.isArray(data)) throw new Error('Invalid format');
+        data.forEach(m => {
+          if (m.name && m.url && m.url !== '[local file]') {
+            memes.push({ id: Date.now() + Math.random(), name: m.name, url: m.url, addedAt: new Date().toISOString() });
+          }
+        });
+        save();
+        renderMemeGrid();
+        alert('Import สำเร็จ ' + data.length + ' รายการ');
+      } catch { alert('ไฟล์ไม่ถูกต้อง'); }
+    };
+    reader.readAsText(e.target.files[0]);
+  };
+  input.click();
+}
+
+function resetAll() {
+  if (!confirm('รีเซ็ตทุกอย่าง? (ข้อมูลมีมและประวัติจะหายทั้งหมด)')) return;
+  memes   = [];
+  scanLog = [];
+  settings = { animType:'float', bgType:'dark', speed:4, duration:8, autoClose:'yes' };
+  save();
+  renderMemeGrid();
+  renderHistory();
+  applySettingsUI();
+  alert('Reset เรียบร้อย');
+}
+
+/* ────────────────────────────────
+   BOOT
+──────────────────────────────── */
+window.addEventListener('DOMContentLoaded', init);
+</script>
+
+</body>
+</html>
